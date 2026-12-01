@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Schedule | 2026年12月 - 2028年12月</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 自訂捲軸與列印樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 畫筆懸停效果 */
+        .calendar-cell {
+            transition: all 0.15s ease;
+        }
+        .brush-active .calendar-cell:hover {
+            box-shadow: inset 0 0 0 2px #3b82f6;
+            background-color: #eff6ff !important;
+        }
+        .eraser-active .calendar-cell:hover {
+            box-shadow: inset 0 0 0 2px #ef4444;
+            background-color: #fef2f2 !important;
+        }
+        .inspect-active .calendar-cell:hover {
+            box-shadow: inset 0 0 0 2px #0f172a;
+            background-color: #f8fafc !important;
+        }
+
+        /* 全年檢視格子懸停效果 */
+        .year-cell {
+            transition: transform 0.1s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+        }
+        .brush-active .year-cell:hover {
+            box-shadow: inset 0 0 0 2px #3b82f6;
+            background-color: #eff6ff !important;
+        }
+        .eraser-active .year-cell:hover {
+            box-shadow: inset 0 0 0 2px #ef4444;
+            background-color: #fef2f2 !important;
+        }
+        .inspect-active .year-cell:hover {
+            box-shadow: inset 0 0 0 2px #0f172a;
+            background-color: #f1f5f9 !important;
+        }
+
+        /* 已複製來源日期的虛線外框提示 */
+        .copied-source-cell {
+            outline: 2px dashed #10b981 !important;
+            outline-offset: -2px;
+        }
+
+        /* 右側分組卡片背光樣式 (Backlight Group Cards) */
+        .panel-group-indigo {
+            background: linear-gradient(145deg, #ffffff 0%, #f5f8ff 100%);
+            border: 1px solid #dbeafe;
+            box-shadow: 0 2px 10px -2px rgba(59, 130, 246, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        .panel-group-emerald {
+            background: linear-gradient(145deg, #ffffff 0%, #f3fbf7 100%);
+            border: 1px solid #d1fae5;
+            box-shadow: 0 2px 12px -2px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        .panel-group-amber {
+            background: linear-gradient(145deg, #ffffff 0%, #fffbeb 100%);
+            border: 1px solid #fef3c7;
+            box-shadow: 0 2px 10px -2px rgba(245, 158, 11, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        .panel-group-teal {
+            background: linear-gradient(145deg, #ffffff 0%, #f0fdfa 100%);
+            border: 1px solid #ccfbf1;
+            box-shadow: 0 2px 12px -2px rgba(13, 148, 136, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        /* 剪貼簿背光提示動畫 */
+        .clipboard-backlight-idle {
+            background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 50%, #eff6ff 100%);
+            border: 1px solid #bfdbfe;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.18);
+            color: #1e40af;
+        }
+        .clipboard-backlight-active {
+            background: linear-gradient(90deg, #ecfdf5 0%, #d1fae5 50%, #ecfdf5 100%);
+            border: 1px solid #34d399;
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+            color: #065f46;
+        }
+
+        /* 1. 經典 Balloon 氣泡彈出效果 (聚焦時放大文字框 + 預留上方空間) */
+        .balloon-field {
+            position: relative;
+            display: inline-block;
+            flex: 1;
+            min-width: 0;
+        }
+        .balloon-input {
+            display: inline-block;
+            width: 100%;
+            padding: 8px 12px 8px 82px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #1e293b;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            outline: none;
+            transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .balloon-input::placeholder {
+            color: transparent;
+            transition: color 0.25s ease-in-out;
+        }
+        .balloon-input + label {
+            display: inline-block;
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            padding: 3px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: #032429;
+            background: #e2e8f0;
+            border-radius: 5px;
+            pointer-events: none;
+            transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .balloon-input + label::after {
+            content: "";
+            position: absolute;
+            width: 0;
+            height: 0;
+            top: 100%;
+            left: 50%;
+            margin-left: -4px;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 4px solid rgba(16, 185, 129, 0);
+            transition: all 0.28s ease-in-out;
+        }
+        .balloon-input:focus,
+        .balloon-input:not(:placeholder-shown) {
+            padding: 11px 14px;
+            font-size: 14px;
+            color: #0f172a;
+            background: #ffffff;
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+        }
+        .balloon-input:focus::placeholder,
+        .balloon-input:not(:placeholder-shown)::placeholder {
+            color: #94a3b8;
+        }
+        .balloon-input:focus + label,
+        .balloon-input:not(:placeholder-shown) + label {
+            color: #ffffff;
+            background: #10b981;
+            transform: translateY(-34px);
+            box-shadow: 0 3px 8px rgba(16, 185, 129, 0.3);
+        }
+        .balloon-input:focus + label::after,
+        .balloon-input:not(:placeholder-shown) + label::after {
+            border-top: 4px solid #10b981;
+        }
+
+        /* 2. Skinny 滑動標籤效果 (加寬左側預留空間，完全不遮住 D:\...) */
+        .skinny-field {
+            position: relative;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            border-radius: 8px;
+            border: 1px solid #99f6e4;
+            background: #ffffff;
+        }
+        .skinny-input {
+            width: 100%;
+            padding: 6px 8px 6px 88px;
+            font-size: 11px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            color: #0f172a;
+            background: transparent;
+            border: none;
+            outline: none;
+            transition: all 0.28s ease-in-out;
+        }
+        .skinny-input + label {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 82px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: #ffffff;
+            background: #0d9488;
+            transition: all 0.28s ease-in-out;
+            pointer-events: none;
+        }
+        .skinny-input:focus,
+        .skinny-input:hover {
+            padding-left: 10px;
+            background: #f0fdfa;
+        }
+        .skinny-input:focus + label,
+        .skinny-input:hover + label {
+            transform: translateX(-100%);
+        }
+
+        /* 列印專用 CSS */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 6mm;
+            }
+            body {
+                background: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-full-width {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            .calendar-grid {
+                border: 1px solid #cbd5e1 !important;
+            }
+            .calendar-cell {
+                min-height: 92px !important;
+                page-break-inside: avoid;
+            }
+            .year-month-card {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                border: 1px solid #cbd5e1 !important;
+                box-shadow: none !important;
+            }
+            .site-badge-delete {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- 頂部通知提示列 -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- 懸停詳情浮動提示框 (Hover Tooltip) -->
+    <div id="hover-tooltip" class="fixed z-50 hidden pointer-events-none bg-slate-900/95 text-white rounded-xl shadow-xl border border-slate-700/80 p-3 text-xs max-w-xs backdrop-blur-xs transition-opacity duration-100 no-print">
+        <div id="tooltip-date-header" class="font-bold text-slate-100 border-b border-slate-700 pb-1.5 mb-1.5 flex items-center justify-between gap-3"></div>
+        <div id="tooltip-holiday-row" class="hidden text-rose-300 font-semibold mb-1.5 flex items-center gap-1"></div>
+        <div id="tooltip-entries-list" class="space-y-1"></div>
+    </div>
+
+    <!-- 主容器：左右分欄設計 -->
+    <div class="min-h-screen flex flex-col lg:flex-row">
+        
+        <!-- 左側：主排更表區域 -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-7 flex flex-col min-w-0 print-full-width">
+            
+            <!-- 頂部標題與檢視模式／年份月份切換控制列 -->
+            <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 mb-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white shadow-sm no-print">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Team Schedule</h1>
+                            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">2026年12月 – 2028年12月｜支援全年總覽與單月細緻排更（香港公眾假期・星期日為首日）</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 檢視切換 + 年份/月份導覽控制項 -->
+                <div class="flex flex-wrap items-center gap-2.5 self-start xl:self-auto no-print">
+                    <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80" role="group" aria-label="檢視模式切換">
+                        <button type="button" id="view-year-btn" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer bg-white text-blue-700 shadow-xs">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
+                            </svg>
+                            全年檢視
+                        </button>
+                        <button type="button" id="view-month-btn" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer text-slate-600 hover:text-slate-900">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                            </svg>
+                            單月檢視
+                        </button>
+                    </div>
+
+                    <div id="year-nav-group" class="flex items-center gap-1.5">
+                        <button type="button" data-year="2026" class="year-pill-btn px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition cursor-pointer">2026年 (12月)</button>
+                        <button type="button" data-year="2027" class="year-pill-btn px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition cursor-pointer">2027全年</button>
+                        <button type="button" data-year="2028" class="year-pill-btn px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition cursor-pointer">2028全年</button>
+                    </div>
+
+                    <div id="month-nav-group" class="hidden items-center gap-1.5">
+                        <button id="prev-month-btn" title="上個月" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:pointer-events-none transition shadow-2xs cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                            </svg>
+                        </button>
+
+                        <div class="relative">
+                            <select id="month-selector" aria-label="選擇年份與月份" class="appearance-none bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 font-semibold text-xs sm:text-sm rounded-xl pl-3.5 pr-9 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 transition"></select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-500">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <button id="next-month-btn" title="下個月" class="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:pointer-events-none transition shadow-2xs cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="print-header-title" class="hidden print:block text-2xl font-bold text-slate-900"></div>
+            </header>
+
+            <!-- 目前操作狀態提示條 -->
+            <div id="active-tool-banner" class="mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-sm transition-colors no-print bg-blue-50/80 border-blue-200 text-blue-900">
+                <div class="flex items-center gap-2">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span id="tool-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                        <span id="tool-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
+                    </span>
+                    <span id="tool-status-text" class="font-medium">正在載入工具狀態...</span>
+                </div>
+                <span id="tool-hint-text" class="text-xs opacity-80">快捷鍵：游標指住日期按 Ctrl+C 複製、Ctrl+V 貼上｜Ctrl+Z 上一步｜Ctrl+Y 下一步</span>
+            </div>
+
+            <!-- 視圖 A：全年檢視網格容器 -->
+            <div id="year-view-container" class="flex-1">
+                <div id="year-months-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+            </div>
+
+            <!-- 視圖 B：單月詳細檢視容器 -->
+            <div id="month-view-container" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex-1 flex-col">
+                <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-100/80 text-center font-semibold text-xs sm:text-sm">
+                    <div class="py-3 text-rose-600">日 <span class="hidden sm:inline font-normal text-xs opacity-75">SUN</span></div>
+                    <div class="py-3 text-slate-700">一 <span class="hidden sm:inline font-normal text-xs opacity-75">MON</span></div>
+                    <div class="py-3 text-slate-700">二 <span class="hidden sm:inline font-normal text-xs opacity-75">TUE</span></div>
+                    <div class="py-3 text-slate-700">三 <span class="hidden sm:inline font-normal text-xs opacity-75">WED</span></div>
+                    <div class="py-3 text-slate-700">四 <span class="hidden sm:inline font-normal text-xs opacity-75">THU</span></div>
+                    <div class="py-3 text-slate-700">五 <span class="hidden sm:inline font-normal text-xs opacity-75">FRI</span></div>
+                    <div class="py-3 text-amber-700">六 <span class="hidden sm:inline font-normal text-xs opacity-75">SAT</span></div>
+                </div>
+                <div id="calendar-grid" class="calendar-grid grid grid-cols-7 flex-1 divide-x divide-y divide-slate-200/80 border-l border-t border-transparent"></div>
+            </div>
+
+            <!-- 統計摘要列 -->
+            <div id="summary-bar" class="mt-4 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <span id="summary-title-label">2027全年各 Site 排更日數統計：</span>
+                </div>
+                <div id="stats-list" class="flex flex-wrap items-center gap-2 text-xs sm:text-sm"></div>
+            </div>
+        </main>
+
+        <!-- 右側功能表：4 大背光分組卡片 -->
+        <aside class="w-full lg:w-[375px] xl:w-[400px] bg-slate-100/70 border-t lg:border-t-0 lg:border-l border-slate-200 p-3 sm:p-3.5 flex flex-col gap-2.5 lg:h-screen lg:sticky lg:top-0 lg:overflow-y-auto no-print">
+            
+            <!-- GROUP 1：歷史步驟與背光剪貼簿狀態 -->
+            <section class="panel-group-indigo rounded-xl p-2.5 shrink-0 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-indigo-900 tracking-wide flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        操作歷史與快捷複製
+                    </span>
+                    <span class="text-[10px] text-indigo-600/80 font-medium">Ctrl+Z / Y / C / V</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" id="undo-btn" disabled title="復原上一步 (Ctrl+Z)" class="py-1.5 px-2.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 disabled:opacity-40 disabled:pointer-events-none text-slate-700 text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>
+                        </svg>
+                        <span>上一步</span>
+                        <kbd class="text-[9px] px-1 rounded bg-slate-100 text-slate-500 border border-slate-200">Ctrl+Z</kbd>
+                    </button>
+
+                    <button type="button" id="redo-btn" disabled title="重做下一步 (Ctrl+Y)" class="py-1.5 px-2.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 disabled:opacity-40 disabled:pointer-events-none text-slate-700 text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"></path>
+                        </svg>
+                        <span>下一步</span>
+                        <kbd class="text-[9px] px-1 rounded bg-slate-100 text-slate-500 border border-slate-200">Ctrl+Y</kbd>
+                    </button>
+                </div>
+
+                <!-- 背光高亮剪貼簿提示欄 -->
+                <div id="clipboard-status-bar" class="clipboard-backlight-idle px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-all duration-300">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <svg class="w-3.5 h-3.5 shrink-0 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                        </svg>
+                        <span id="clipboard-status-text" class="truncate">剪貼簿：空白（指住日期按 Ctrl+C 複製）</span>
+                    </div>
+                    <button type="button" id="clear-clipboard-btn" class="hidden text-rose-600 hover:underline shrink-0 ml-2 cursor-pointer">清除</button>
+                </div>
+            </section>
+
+            <!-- GROUP 2：新增 Site + 快速畫筆工具箱 -->
+            <section class="panel-group-emerald rounded-xl p-2.5 flex-1 flex flex-col min-h-0">
+                <div class="flex items-center justify-between mb-1 shrink-0">
+                    <span class="text-[11px] font-bold text-emerald-950 tracking-wide flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        地點管理與排更畫筆
+                    </span>
+                    <span id="site-count-badge" class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">0 個項目</span>
+                </div>
+
+                <!-- 新增 Site 區塊 -->
+                <div class="pt-5 pb-2 shrink-0">
+                    <form id="add-site-form" class="flex items-center gap-1.5">
+                        <span class="balloon-field">
+                            <input class="balloon-input" id="new-site-name" type="text" maxlength="24" placeholder="輸入 Site Name ..." required />
+                            <label for="new-site-name">新增 SITE</label>
+                        </span>
+                        <button type="submit" class="shrink-0 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-xs px-3 py-2.5 rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            新增
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 輔助工具列 -->
+                <div class="grid grid-cols-2 gap-1.5 mb-2 shrink-0">
+                    <button type="button" id="inspect-tool-btn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition cursor-pointer text-left">
+                        <svg class="w-3.5 h-3.5 text-slate-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                        </svg>
+                        <span class="text-xs font-bold truncate">備註編輯</span>
+                    </button>
+
+                    <button type="button" id="eraser-tool-btn" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-rose-400 hover:bg-rose-50/50 text-slate-700 flex items-center gap-1.5 transition cursor-pointer text-left">
+                        <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                        <span class="text-xs font-bold truncate">橡皮擦模式</span>
+                    </button>
+                </div>
+
+                <!-- Site 列表清單 -->
+                <div id="site-list-container" class="flex-1 overflow-y-auto pr-0.5 grid grid-cols-2 gap-1.5 content-start min-h-[140px]"></div>
+            </section>
+
+            <!-- GROUP 3：排更批量輔助工具 -->
+            <section class="panel-group-amber rounded-xl p-2.5 shrink-0 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-950 tracking-wide flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        排更批量輔助
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" id="copy-prev-month-btn" class="py-1.5 px-2 rounded-lg border border-amber-200/90 bg-white hover:bg-amber-50 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                        <span class="truncate">套用上月同期</span>
+                    </button>
+
+                    <button type="button" id="clear-scope-btn" class="py-1.5 px-2 rounded-lg border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                        <span id="clear-scope-label" class="truncate">清空本年排更</span>
+                    </button>
+                </div>
+
+                <button type="button" id="reset-defaults-btn" class="w-full py-1 px-2 rounded-lg border border-amber-200/70 bg-white/80 hover:bg-white text-slate-600 hover:text-slate-900 text-[11px] font-medium flex items-center justify-center gap-1 transition cursor-pointer">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    <span>重設為預設地點 (清空排更)</span>
+                </button>
+            </section>
+
+            <!-- GROUP 4：列印與備份匯出 -->
+            <section class="panel-group-teal rounded-xl p-2.5 shrink-0 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-teal-950 tracking-wide flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+                        列印與資料備份匯出
+                    </span>
+                </div>
+
+                <!-- Save Path 顯示與手動編輯框 -->
+                <div class="flex items-center">
+                    <span class="skinny-field flex-1">
+                        <input class="skinny-input" id="save-path-display" type="text" value="D:\__LukeSoftware\_Docs\_DocCen\Cube\Cube更表" title="點擊可手動輸入路徑，或按下方「更改 PATH」鎖定資料夾" />
+                        <label for="save-path-display">SAVE PATH</label>
+                    </span>
+                </div>
+
+                <!-- 3 個獨立功能按鈕：更改 PATH / Copy Path / 打開 Path -->
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="change-path-btn" class="py-1.5 px-2 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer shadow-2xs" title="重新選擇並鎖定第 3 項的儲存資料夾">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+                        </svg>
+                        <span>更改 PATH</span>
+                    </button>
+
+                    <button type="button" id="copy-path-btn" class="py-1.5 px-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer shadow-2xs" title="直接複製目前路徑">
+                        <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        <span>Copy Path</span>
+                    </button>
+
+                    <button type="button" id="open-explorer-btn" class="py-1.5 px-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-[11px] font-bold transition flex items-center justify-center gap-1 cursor-pointer shadow-2xs" title="嘗試打開 Windows Explorer 並自動複製路徑">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                        </svg>
+                        <span>打開 Path</span>
+                    </button>
+                </div>
+
+                <!-- 3 個儲存位置選項 -->
+                <div class="p-2 rounded-lg bg-white/90 border border-teal-200/80 space-y-1 text-[11px]">
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-700 hover:text-slate-900">
+                        <input type="radio" name="save-location-mode" value="downloads" class="accent-teal-600 cursor-pointer">
+                        <span>1) 下載位置 <span class="text-[10px] text-slate-400">(瀏覽器預設 Downloads)</span></span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-slate-700 hover:text-slate-900">
+                        <input type="radio" name="save-location-mode" value="picker" class="accent-teal-600 cursor-pointer">
+                        <span>2) 自定義下載位置 <span class="text-[10px] text-slate-400">(每次彈出資料夾視窗)</span></span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-teal-800 font-semibold">
+                        <input type="radio" name="save-location-mode" value="html_dir" checked class="accent-teal-600 cursor-pointer">
+                        <span id="html-dir-status">3) 離線 HTML 所在位置 (Default)</span>
+                    </label>
+                </div>
+
+                <button type="button" id="print-btn" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    <span id="print-btn-label">列印 / 匯出全年排更總表</span>
+                </button>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" id="export-json-btn" class="py-1.5 px-2.5 rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        匯出 JSON 備份
+                    </button>
+                    <label class="py-1.5 px-2.5 rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1 transition cursor-pointer shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                        匯入 JSON 還原
+                        <input type="file" id="import-json-input" accept=".json" class="hidden">
+                    </label>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <!-- 單日詳情與人名備註編輯彈出視窗 -->
+    <div id="day-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden transform transition-all">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div>
+                    <h3 id="day-modal-title" class="font-bold text-slate-900 text-base">2027-01-01 排更詳情</h3>
+                    <p id="day-modal-holiday" class="text-xs text-rose-600 font-semibold mt-0.5 hidden"></p>
+                </div>
+                <button type="button" id="close-day-modal-btn" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                <div>
+                    <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">當日已分配的 Site 與同事備註</div>
+                    <div id="day-modal-entries" class="space-y-2.5"></div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">快速加入其他 Site 至此日期：</label>
+                    <div class="flex gap-2">
+                        <select id="day-modal-add-site-select" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                        <button type="button" id="day-modal-add-site-btn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer shrink-0">
+                            + 加入
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" id="cancel-day-modal-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">取消</button>
+                    <button type="button" id="save-day-modal-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition cursor-pointer">儲存變更</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂確認對話框 Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4">
+            <h3 id="confirm-modal-title" class="font-bold text-slate-900 text-base">確認操作</h3>
+            <p id="confirm-modal-message" class="text-sm text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">取消</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition cursor-pointer">確定執行</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. 香港公眾假期資料庫 (2026年12月 - 2028年12月)
+         * ============================================================================
+         */
+        const HK_PUBLIC_HOLIDAYS = {
+            "2026-12-25": "聖誕節",
+            "2026-12-26": "聖誕節後第一個週日",
+            "2027-01-01": "元旦",
+            "2027-02-06": "農曆年初一",
+            "2027-02-08": "農曆年初三",
+            "2027-02-09": "農曆年初四(補假)",
+            "2027-03-26": "耶穌受難節",
+            "2027-03-27": "耶穌受難節翌日",
+            "2027-03-29": "復活節星期一",
+            "2027-04-05": "清明節",
+            "2027-05-01": "勞動節",
+            "2027-05-13": "佛誕",
+            "2027-06-09": "端午節",
+            "2027-07-01": "香港特區成立紀念日",
+            "2027-09-16": "中秋節翌日",
+            "2027-10-01": "國慶日",
+            "2027-10-08": "重陽節",
+            "2027-12-25": "聖誕節",
+            "2027-12-27": "聖誕節後第一個週日(補假)",
+            "2028-01-01": "元旦",
+            "2028-01-26": "農曆年初一",
+            "2028-01-27": "農曆年初二",
+            "2028-01-28": "農曆年初三",
+            "2028-04-04": "清明節",
+            "2028-04-14": "耶穌受難節",
+            "2028-04-15": "耶穌受難節翌日",
+            "2028-04-17": "復活節星期一",
+            "2028-05-01": "勞動節",
+            "2028-05-02": "佛誕",
+            "2028-05-29": "端午節翌日(5/28週日補假)",
+            "2028-07-01": "香港特區成立紀念日",
+            "2028-10-02": "國慶日翌日(10/1週日補假)",
+            "2028-10-03": "中秋節翌日",
+            "2028-10-26": "重陽節",
+            "2028-12-25": "聖誕節",
+            "2028-12-26": "聖誕節後第一個週日"
+        };
+
+        /**
+         * ============================================================================
+         * 2. 高辨識度專屬色盤配置
+         * ============================================================================
+         */
+        const SITE_COLOR_PALETTE = [
+            { name: "寶石藍", hex: "#2563eb" },
+            { name: "翡翠綠", hex: "#059669" },
+            { name: "玫瑰紅", hex: "#e11d48" },
+            { name: "琥珀橙", hex: "#d97706" },
+            { name: "WASURENAGUSA", hex: "#7DB9DE" },
+            { name: "深酒紅", hex: "#881337" },
+            { name: "靛青色", hex: "#4f46e5" },
+            { name: "洋紅色", hex: "#c026d3" },
+            { name: "青檸綠", hex: "#65a30d" },
+            { name: "SAKURANEZUMI", hex: "#B19693" },
+            { name: "TOKIGARACHA", hex: "#DB8E71" },
+            { name: "TAMAMOROKOSHI", hex: "#E8B647" },
+            { name: "YANAGISUSUTAKE", hex: "#4A593D" },
+            { name: "SABIASAGI", hex: "#6699A1" },
+            { name: "赤陶橘", hex: "#ea580c" },
+            { name: "藍綠色", hex: "#0d9488" },
+            { name: "石板灰", hex: "#475569" },
+            { name: "薄荷綠", hex: "#34d399" },
+            { name: "丁香紫", hex: "#a855f7" },
+            { name: "卡其棕", hex: "#a16207" },
+            { name: "珊瑚粉", hex: "#fb7185" },
+            { name: "午夜藍", hex: "#1e3a8a" },
+            { name: "橄欖黃", hex: "#ca8a04" },
+            { name: "梅子紫", hex: "#86198f" },
+            { name: "冰川藍", hex: "#bae6fd" },
+            { name: "炭黑灰", hex: "#1f2937" }
+        ];
+
+        const MIN_YEAR = 2026, MIN_MONTH = 11;
+        const MAX_YEAR = 2028, MAX_MONTH = 11;
+
+        const STORAGE_KEY_SITES = "hk_site_roster_sites_v3";
+        const STORAGE_KEY_SCHEDULE = "hk_site_roster_schedule_v3";
+        const STORAGE_KEY_SAVE_MODE = "hk_site_roster_save_mode_v1";
+        const STORAGE_KEY_CUSTOM_PATH = "hk_site_roster_custom_path_v1";
+        const DEFAULT_TARGET_PATH = "D:\\__LukeSoftware\\_Docs\\_DocCen\\Cube\\Cube更表";
+
+        function createDefaultSites() {
+            const defaultNames = ["TGC", "2MR", "SJB&下站", "凌霄閣", "OH", "BEA", "MIC", "HG", "SYU", "GLC", "CCC", "CCB", "CP1"];
+            return defaultNames.map((name, idx) => ({
+                id: `site_default_${idx + 1}`,
+                name: name,
+                color: SITE_COLOR_PALETTE[idx % SITE_COLOR_PALETTE.length].hex
+            }));
+        }
+
+        /**
+         * ============================================================================
+         * 3. 應用程式狀態 (State) + Undo/Redo 歷史紀錄 + 複製剪貼簿
+         * ============================================================================
+         */
+        const MAX_HISTORY_STEPS = 50;
+
+        const state = {
+            viewMode: "year",
+            currentYear: 2027,
+            currentMonth: 0,
+            sites: [],
+            schedule: {},
+            activeTool: { type: "site", siteId: null },
+            colorCursor: 0,
+            modalDateKey: null,
+            modalDraftEntries: [],
+            undoStack: [],
+            redoStack: [],
+            hoveredDateKey: null,
+            copiedDayData: null,
+            saveLocationMode: "html_dir",
+            htmlDirHandle: null
+        };
+
+        function deepClone(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function pushHistorySnapshot() {
+            state.undoStack.push({
+                sites: deepClone(state.sites),
+                schedule: deepClone(state.schedule)
+            });
+            if (state.undoStack.length > MAX_HISTORY_STEPS) {
+                state.undoStack.shift();
+            }
+            state.redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function undoAction() {
+            if (state.undoStack.length === 0) {
+                showToast("已經是最早的步驟，無法再上一步", "info");
+                return;
+            }
+            state.redoStack.push({
+                sites: deepClone(state.sites),
+                schedule: deepClone(state.schedule)
+            });
+
+            const prevSnapshot = state.undoStack.pop();
+            state.sites = prevSnapshot.sites;
+            state.schedule = prevSnapshot.schedule;
+
+            if (state.activeTool.type === "site" && !state.sites.some(s => s.id === state.activeTool.siteId)) {
+                state.activeTool = state.sites.length > 0
+                    ? { type: "site", siteId: state.sites[0].id }
+                    : { type: "inspect", siteId: null };
+            }
+
+            saveToStorage();
+            renderAll();
+            showToast("已復原上一步 (Undo)", "info");
+        }
+
+        function redoAction() {
+            if (state.redoStack.length === 0) {
+                showToast("已經是最新的步驟，無法再下一步", "info");
+                return;
+            }
+            state.undoStack.push({
+                sites: deepClone(state.sites),
+                schedule: deepClone(state.schedule)
+            });
+
+            const nextSnapshot = state.redoStack.pop();
+            state.sites = nextSnapshot.sites;
+            state.schedule = nextSnapshot.schedule;
+
+            if (state.activeTool.type === "site" && !state.sites.some(s => s.id === state.activeTool.siteId)) {
+                state.activeTool = state.sites.length > 0
+                    ? { type: "site", siteId: state.sites[0].id }
+                    : { type: "inspect", siteId: null };
+            }
+
+            saveToStorage();
+            renderAll();
+            showToast("已重做下一步 (Redo)", "info");
+        }
+
+        function updateHistoryButtons() {
+            const undoBtn = document.getElementById("undo-btn");
+            const redoBtn = document.getElementById("redo-btn");
+            if (undoBtn) undoBtn.disabled = state.undoStack.length === 0;
+            if (redoBtn) redoBtn.disabled = state.redoStack.length === 0;
+        }
+
+        /**
+         * ============================================================================
+         * 4. IndexedDB 儲存 DirectoryHandle
+         * ============================================================================
+         */
+        const IDB_NAME = "TeamScheduleDirStore";
+        const IDB_STORE = "handles";
+
+        function openHandleDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error("No IndexedDB"));
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    req.result.createObjectStore(IDB_STORE);
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveDirHandleToDB(handle) {
+            try {
+                const db = await openHandleDB();
+                const tx = db.transaction(IDB_STORE, "readwrite");
+                tx.objectStore(IDB_STORE).put(handle, "html_dir_handle");
+            } catch (e) {
+                console.warn("無法持久化資料夾控制代碼:", e);
+            }
+        }
+
+        async function loadDirHandleFromDB() {
+            try {
+                const db = await openHandleDB();
+                return new Promise((resolve) => {
+                    const tx = db.transaction(IDB_STORE, "readonly");
+                    const req = tx.objectStore(IDB_STORE).get("html_dir_handle");
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function updateHtmlDirStatusUI() {
+            const pathInput = document.getElementById("save-path-display");
+            const statusEl = document.getElementById("html-dir-status");
+            const savedCustomPath = localStorage.getItem(STORAGE_KEY_CUSTOM_PATH);
+
+            // 過濾掉舊版殘留的 "已鎖定資料夾：" 字樣，恢復顯示完整路徑
+            let displayPath = savedCustomPath && !savedCustomPath.startsWith("已鎖定資料夾：")
+                ? savedCustomPath
+                : DEFAULT_TARGET_PATH;
+
+            if (state.htmlDirHandle) {
+                const folderName = state.htmlDirHandle.name;
+                // 若目前路徑結尾不是鎖定的資料夾名稱，自動將最後一層資料夾名稱同步更新
+                if (!displayPath.endsWith("\\" + folderName) && !displayPath.endsWith("/" + folderName)) {
+                    const lastSlashIdx = Math.max(displayPath.lastIndexOf("\\"), displayPath.lastIndexOf("/"));
+                    displayPath = lastSlashIdx !== -1
+                        ? displayPath.substring(0, lastSlashIdx + 1) + folderName
+                        : DEFAULT_TARGET_PATH;
+                }
+                localStorage.setItem(STORAGE_KEY_CUSTOM_PATH, displayPath);
+
+                if (pathInput) {
+                    pathInput.value = displayPath;
+                    pathInput.title = displayPath;
+                }
+                if (statusEl) {
+                    statusEl.textContent = `3) 離線 HTML 所在位置 (已鎖定: ${folderName})`;
+                }
+            } else {
+                if (pathInput) {
+                    pathInput.value = displayPath;
+                    pathInput.title = displayPath;
+                }
+                if (statusEl) {
+                    statusEl.textContent = "3) 離線 HTML 所在位置 (Default)";
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. 初始化與 LocalStorage 持久化讀寫
+         * ============================================================================
+         */
+        async function initApp() {
+            loadFromStorage();
+            state.htmlDirHandle = await loadDirHandleFromDB();
+            updateHtmlDirStatusUI();
+            populateMonthSelector();
+            bindEvents();
+            renderAll();
+        }
+
+        function loadFromStorage() {
+            try {
+                const savedSites = localStorage.getItem(STORAGE_KEY_SITES);
+                const savedSchedule = localStorage.getItem(STORAGE_KEY_SCHEDULE);
+                const savedMode = localStorage.getItem(STORAGE_KEY_SAVE_MODE);
+
+                if (savedSites) {
+                    state.sites = JSON.parse(savedSites);
+                } else {
+                    state.sites = createDefaultSites();
+                }
+
+                if (savedSchedule) {
+                    state.schedule = JSON.parse(savedSchedule);
+                } else {
+                    state.schedule = {};
+                }
+
+                if (savedMode && ["downloads", "picker", "html_dir"].includes(savedMode)) {
+                    state.saveLocationMode = savedMode;
+                } else {
+                    state.saveLocationMode = "html_dir";
+                }
+
+                const radioEl = document.querySelector(`input[name="save-location-mode"][value="${state.saveLocationMode}"]`);
+                if (radioEl) radioEl.checked = true;
+
+                state.colorCursor = state.sites.length % SITE_COLOR_PALETTE.length;
+
+                if (state.sites.length > 0) {
+                    state.activeTool = { type: "site", siteId: state.sites[0].id };
+                } else {
+                    state.activeTool = { type: "inspect", siteId: null };
+                }
+            } catch (e) {
+                console.error("讀取儲存資料失敗:", e);
+                showToast("讀取本地排更記錄時發生異常，已載入預設設定", "error");
+            }
+        }
+
+        function resetToDefaults() {
+            pushHistorySnapshot();
+            state.sites = createDefaultSites();
+            state.schedule = {};
+            state.colorCursor = state.sites.length % SITE_COLOR_PALETTE.length;
+            state.activeTool = state.sites.length > 0
+                ? { type: "site", siteId: state.sites[0].id }
+                : { type: "inspect", siteId: null };
+
+            saveToStorage();
+            renderAll();
+            showToast("已重設為預設地點並清空所有排更記錄", "success");
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY_SITES, JSON.stringify(state.sites));
+                localStorage.setItem(STORAGE_KEY_SCHEDULE, JSON.stringify(state.schedule));
+            } catch (e) {
+                console.error("儲存資料失敗:", e);
+                showToast("無法寫入瀏覽器儲存空間，請檢查權限", "error");
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. 顏色工具函式
+         * ============================================================================
+         */
+        function getNextAutoColor() {
+            const usedHexes = new Set(state.sites.map(s => s.color.toLowerCase()));
+            for (let i = 0; i < SITE_COLOR_PALETTE.length; i++) {
+                const candidate = SITE_COLOR_PALETTE[(state.colorCursor + i) % SITE_COLOR_PALETTE.length];
+                if (!usedHexes.has(candidate.hex.toLowerCase())) {
+                    state.colorCursor = (state.colorCursor + i + 1) % SITE_COLOR_PALETTE.length;
+                    return candidate.hex;
+                }
+            }
+            const fallback = SITE_COLOR_PALETTE[state.colorCursor % SITE_COLOR_PALETTE.length];
+            state.colorCursor = (state.colorCursor + 1) % SITE_COLOR_PALETTE.length;
+            return fallback.hex;
+        }
+
+        function hexToRgba(hex, alpha) {
+            const cleanHex = hex.replace("#", "");
+            const r = parseInt(cleanHex.substring(0, 2), 16) || 37;
+            const g = parseInt(cleanHex.substring(2, 4), 16) || 99;
+            const b = parseInt(cleanHex.substring(4, 6), 16) || 235;
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        /**
+         * ============================================================================
+         * 7. 檢視模式與年份／月份導覽控制
+         * ============================================================================
+         */
+        function populateMonthSelector() {
+            const selector = document.getElementById("month-selector");
+            selector.innerHTML = "";
+
+            let y = MIN_YEAR;
+            let m = MIN_MONTH;
+
+            while (y < MAX_YEAR || (y === MAX_YEAR && m <= MAX_MONTH)) {
+                const option = document.createElement("option");
+                option.value = `${y}-${m}`;
+                option.textContent = `${y}年 ${m + 1}月`;
+                selector.appendChild(option);
+
+                m++;
+                if (m > 11) {
+                    m = 0;
+                    y++;
+                }
+            }
+        }
+
+        function setViewMode(mode) {
+            state.viewMode = mode;
+            if (state.currentYear === MIN_YEAR && state.currentMonth < MIN_MONTH) {
+                state.currentMonth = MIN_MONTH;
+            }
+            renderAll();
+        }
+
+        function setYear(year) {
+            state.currentYear = year;
+            if (year === MIN_YEAR && state.currentMonth < MIN_MONTH) {
+                state.currentMonth = MIN_MONTH;
+            }
+            renderAll();
+        }
+
+        function jumpToMonthDetail(year, month) {
+            state.currentYear = year;
+            state.currentMonth = month;
+            state.viewMode = "month";
+            renderAll();
+        }
+
+        function updateNavigationControls() {
+            const viewYearBtn = document.getElementById("view-year-btn");
+            const viewMonthBtn = document.getElementById("view-month-btn");
+            const yearNavGroup = document.getElementById("year-nav-group");
+            const monthNavGroup = document.getElementById("month-nav-group");
+            const yearViewContainer = document.getElementById("year-view-container");
+            const monthViewContainer = document.getElementById("month-view-container");
+            const clearScopeLabel = document.getElementById("clear-scope-label");
+            const printBtnLabel = document.getElementById("print-btn-label");
+            const printHeaderTitle = document.getElementById("print-header-title");
+
+            if (state.viewMode === "year") {
+                viewYearBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer bg-white text-blue-700 shadow-xs";
+                viewMonthBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer text-slate-600 hover:text-slate-900";
+
+                yearNavGroup.classList.remove("hidden");
+                yearNavGroup.classList.add("flex");
+                monthNavGroup.classList.add("hidden");
+                monthNavGroup.classList.remove("flex");
+
+                yearViewContainer.classList.remove("hidden");
+                monthViewContainer.classList.add("hidden");
+                monthViewContainer.classList.remove("flex");
+
+                document.querySelectorAll(".year-pill-btn").forEach(btn => {
+                    const y = Number(btn.dataset.year);
+                    if (y === state.currentYear) {
+                        btn.className = "year-pill-btn px-3 py-2 rounded-xl border border-blue-600 bg-blue-600 text-white text-xs sm:text-sm font-semibold transition cursor-pointer shadow-2xs";
+                    } else {
+                        btn.className = "year-pill-btn px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer";
+                    }
+                });
+
+                clearScopeLabel.textContent = state.currentYear === 2026 ? "清空2026/12排更" : `清空${state.currentYear}排更`;
+                printBtnLabel.textContent = state.currentYear === 2026 ? "列印 / 匯出 2026年12月排更表" : `列印 / 匯出 ${state.currentYear}全年排更總表`;
+                printHeaderTitle.textContent = state.currentYear === 2026 ? "2026年 12月 排更表" : `${state.currentYear}年 全年排更總表`;
+            } else {
+                viewMonthBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer bg-white text-blue-700 shadow-xs";
+                viewYearBtn.className = "px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer text-slate-600 hover:text-slate-900";
+
+                monthNavGroup.classList.remove("hidden");
+                monthNavGroup.classList.add("flex");
+                yearNavGroup.classList.add("hidden");
+                yearNavGroup.classList.remove("flex");
+
+                monthViewContainer.classList.remove("hidden");
+                monthViewContainer.classList.add("flex");
+                yearViewContainer.classList.add("hidden");
+
+                const selector = document.getElementById("month-selector");
+                selector.value = `${state.currentYear}-${state.currentMonth}`;
+
+                const prevBtn = document.getElementById("prev-month-btn");
+                const nextBtn = document.getElementById("next-month-btn");
+
+                prevBtn.disabled = (state.currentYear === MIN_YEAR && state.currentMonth === MIN_MONTH);
+                nextBtn.disabled = (state.currentYear === MAX_YEAR && state.currentMonth === MAX_MONTH);
+
+                clearScopeLabel.textContent = "清空本月排更";
+                printBtnLabel.textContent = "列印 / 匯出本月排更表";
+                printHeaderTitle.textContent = `${state.currentYear}年 ${state.currentMonth + 1}月 排更表`;
+            }
+        }
+
+        function changeMonth(delta) {
+            let newMonth = state.currentMonth + delta;
+            let newYear = state.currentYear;
+
+            if (newMonth < 0) {
+                newMonth = 11;
+                newYear--;
+            } else if (newMonth > 11) {
+                newMonth = 0;
+                newYear++;
+            }
+
+            if (newYear < MIN_YEAR || (newYear === MIN_YEAR && newMonth < MIN_MONTH)) return;
+            if (newYear > MAX_YEAR || (newYear === MAX_YEAR && newMonth > MAX_MONTH)) return;
+
+            state.currentYear = newYear;
+            state.currentMonth = newMonth;
+            renderAll();
+        }
+
+        /**
+         * ============================================================================
+         * 8. 核心渲染函式
+         * ============================================================================
+         */
+        function renderAll() {
+            hideTooltip();
+            updateHistoryButtons();
+            updateClipboardStatusUI();
+            updateNavigationControls();
+            renderToolBanner();
+            renderSiteList();
+
+            if (state.viewMode === "year") {
+                renderYearView();
+            } else {
+                renderMonthView();
+            }
+
+            renderStats();
+        }
+
+        function updateClipboardStatusUI() {
+            const bar = document.getElementById("clipboard-status-bar");
+            const statusText = document.getElementById("clipboard-status-text");
+            const clearBtn = document.getElementById("clear-clipboard-btn");
+            if (!bar || !statusText || !clearBtn) return;
+
+            if (state.copiedDayData) {
+                bar.className = "clipboard-backlight-active px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-all duration-300";
+                const names = state.copiedDayData.entries
+                    .map(e => state.sites.find(s => s.id === e.siteId)?.name)
+                    .filter(Boolean)
+                    .join(", ");
+                statusText.textContent = `已複製 ${state.copiedDayData.sourceDateKey}：${names || "空更"}（指住目標日按 Ctrl+V）`;
+                clearBtn.classList.remove("hidden");
+            } else {
+                bar.className = "clipboard-backlight-idle px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[11px] font-semibold transition-all duration-300";
+                statusText.textContent = "剪貼簿：空白（指住日期按 Ctrl+C 複製）";
+                clearBtn.classList.add("hidden");
+            }
+        }
+
+        function renderToolBanner() {
+            const banner = document.getElementById("active-tool-banner");
+            const dot = document.getElementById("tool-dot");
+            const ping = document.getElementById("tool-ping");
+            const statusText = document.getElementById("tool-status-text");
+            const yearContainer = document.getElementById("year-view-container");
+            const monthContainer = document.getElementById("month-view-container");
+
+            [yearContainer, monthContainer].forEach(el => {
+                el.classList.remove("brush-active", "eraser-active", "inspect-active");
+            });
+
+            if (state.activeTool.type === "eraser") {
+                banner.removeAttribute("style");
+                banner.className = "mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-sm transition-colors no-print bg-rose-50 border-rose-200 text-rose-900";
+                dot.style.backgroundColor = "#e11d48";
+                ping.style.backgroundColor = "#fb7185";
+                statusText.innerHTML = `目前工具：<strong class="font-bold">橡皮擦模式</strong>（點擊任意日期將清除該日所有排更）`;
+                yearContainer.classList.add("eraser-active");
+                monthContainer.classList.add("eraser-active");
+            } else if (state.activeTool.type === "inspect") {
+                banner.removeAttribute("style");
+                banner.className = "mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-sm transition-colors no-print bg-slate-100 border-slate-300 text-slate-900";
+                dot.style.backgroundColor = "#0f172a";
+                ping.style.backgroundColor = "#475569";
+                statusText.innerHTML = `目前工具：<strong class="font-bold">備註編輯模式</strong>（點擊任意日期可編輯同事人名與更期備註）`;
+                yearContainer.classList.add("inspect-active");
+                monthContainer.classList.add("inspect-active");
+            } else {
+                const activeSite = state.sites.find(s => s.id === state.activeTool.siteId);
+                if (activeSite) {
+                    banner.style.backgroundColor = hexToRgba(activeSite.color, 0.08);
+                    banner.style.borderColor = hexToRgba(activeSite.color, 0.35);
+                    banner.style.color = "#1e293b";
+                    dot.style.backgroundColor = activeSite.color;
+                    ping.style.backgroundColor = activeSite.color;
+                    statusText.innerHTML = `目前畫筆：<span class="inline-flex items-center gap-1.5 font-bold px-2 py-0.5 rounded-md text-white text-xs shadow-2xs" style="background-color:${activeSite.color}">${escapeHtml(activeSite.name)}</span>（單擊日期快速填入/移除；雙擊日期編輯人名備註）`;
+                    yearContainer.classList.add("brush-active");
+                    monthContainer.classList.add("brush-active");
+                } else {
+                    banner.removeAttribute("style");
+                    banner.className = "mb-4 px-4 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-sm transition-colors no-print bg-slate-100 border-slate-200 text-slate-700";
+                    dot.style.backgroundColor = "#64748b";
+                    ping.style.backgroundColor = "#94a3b8";
+                    statusText.textContent = "請先在右側新增或點選一個 Site 作為填入畫筆";
+                }
+            }
+        }
+
+        function renderSiteList() {
+            const container = document.getElementById("site-list-container");
+            const countBadge = document.getElementById("site-count-badge");
+            const eraserBtn = document.getElementById("eraser-tool-btn");
+            const inspectBtn = document.getElementById("inspect-tool-btn");
+
+            countBadge.textContent = `${state.sites.length} 個項目`;
+
+            if (state.activeTool.type === "eraser") {
+                eraserBtn.className = "px-2.5 py-1.5 rounded-lg border-2 border-rose-500 bg-rose-50 text-rose-900 flex items-center gap-1.5 transition cursor-pointer text-left";
+            } else {
+                eraserBtn.className = "px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-rose-400 hover:bg-rose-50/50 text-slate-700 flex items-center gap-1.5 transition cursor-pointer text-left";
+            }
+
+            if (state.activeTool.type === "inspect") {
+                inspectBtn.className = "px-2.5 py-1.5 rounded-lg border-2 border-slate-900 bg-slate-100 text-slate-900 flex items-center gap-1.5 transition cursor-pointer text-left";
+            } else {
+                inspectBtn.className = "px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 text-slate-700 flex items-center gap-1.5 transition cursor-pointer text-left";
+            }
+
+            if (state.sites.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 text-center py-6 px-4 rounded-xl border border-dashed border-emerald-200 text-slate-400 text-xs bg-white/60">
+                        尚未建立任何 Site，請在上方輸入名稱新增！
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = "";
+            state.sites.forEach(site => {
+                const isSelected = (state.activeTool.type === "site" && state.activeTool.siteId === site.id);
+
+                const item = document.createElement("div");
+                item.className = `group relative rounded-lg border px-2.5 py-2 transition-all cursor-pointer flex items-center justify-between gap-1 ${
+                    isSelected
+                        ? "border-emerald-700 bg-emerald-50/90 shadow-xs ring-1 ring-emerald-600/20"
+                        : "border-slate-200/90 bg-white hover:border-emerald-300 hover:bg-emerald-50/30"
+                }`;
+
+                item.addEventListener("click", (e) => {
+                    if (e.target.closest(".site-action-control")) return;
+                    state.activeTool = { type: "site", siteId: site.id };
+                    renderAll();
+                });
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <label class="site-action-control relative w-4 h-4 rounded-sm shrink-0 cursor-pointer border border-black/15 overflow-hidden shadow-2xs" style="background-color: ${site.color}" title="微調顏色">
+                            <input type="color" value="${site.color}" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" data-site-id="${site.id}">
+                        </label>
+                        <span class="font-semibold text-xs text-slate-900 truncate" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}</span>
+                    </div>
+
+                    <button type="button" class="site-action-control delete-site-btn shrink-0 p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition opacity-50 group-hover:opacity-100 cursor-pointer" title="刪除此 Site">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                `;
+
+                const colorInput = item.querySelector('input[type="color"]');
+                colorInput.addEventListener("change", () => {
+                    pushHistorySnapshot();
+                });
+                colorInput.addEventListener("input", (e) => {
+                    site.color = e.target.value;
+                    saveToStorage();
+                    renderAll();
+                });
+
+                const delBtn = item.querySelector(".delete-site-btn");
+                delBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    confirmAction(
+                        "刪除 Site 確認",
+                        `確定要刪除「${site.name}」嗎？此操作也會一併移除日曆上已分配該 Site 的記錄。`,
+                        () => deleteSite(site.id)
+                    );
+                });
+
+                container.appendChild(item);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 8A. 全年檢視渲染 (Year View)
+         * ============================================================================
+         */
+        function renderYearView() {
+            const grid = document.getElementById("year-months-grid");
+            grid.innerHTML = "";
+
+            const year = state.currentYear;
+            const startMonth = (year === MIN_YEAR) ? MIN_MONTH : 0;
+            const endMonth = (year === MAX_YEAR) ? MAX_MONTH : 11;
+
+            if (startMonth === endMonth) {
+                grid.className = "grid grid-cols-1 max-w-2xl mx-auto w-full gap-5";
+            } else {
+                grid.className = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5";
+            }
+
+            const today = new Date();
+            const todayStr = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+
+            for (let m = startMonth; m <= endMonth; m++) {
+                const monthCard = document.createElement("div");
+                monthCard.className = "year-month-card bg-white rounded-2xl shadow-xs border border-slate-200/90 overflow-hidden flex flex-col";
+
+                const monthPrefix = `${year}-${String(m + 1).padStart(2, "0")}-`;
+                let monthTotalAssignments = 0;
+                Object.keys(state.schedule).forEach(k => {
+                    if (k.startsWith(monthPrefix)) {
+                        monthTotalAssignments += (state.schedule[k]?.length || 0);
+                    }
+                });
+
+                const cardHeader = document.createElement("div");
+                cardHeader.className = "px-3.5 py-2.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between";
+                cardHeader.innerHTML = `
+                    <button type="button" class="jump-month-btn font-bold text-slate-900 hover:text-blue-600 text-sm sm:text-base flex items-center gap-1.5 transition cursor-pointer" title="點擊放大檢視 ${year}年${m + 1}月 單月詳情">
+                        <span>${year}年 ${m + 1}月</span>
+                        <svg class="w-3.5 h-3.5 text-slate-400 no-print" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                        </svg>
+                    </button>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${monthTotalAssignments > 0 ? 'bg-blue-50 text-blue-700 border border-blue-200/60' : 'bg-slate-100 text-slate-400'}">
+                        ${monthTotalAssignments} 更
+                    </span>
+                `;
+                cardHeader.querySelector(".jump-month-btn").addEventListener("click", () => {
+                    jumpToMonthDetail(year, m);
+                });
+
+                const weekHeader = document.createElement("div");
+                weekHeader.className = "grid grid-cols-7 border-b border-slate-100 bg-slate-50/50 text-center text-[11px] font-semibold";
+                weekHeader.innerHTML = `
+                    <div class="py-1.5 text-rose-600">日</div>
+                    <div class="py-1.5 text-slate-600">一</div>
+                    <div class="py-1.5 text-slate-600">二</div>
+                    <div class="py-1.5 text-slate-600">三</div>
+                    <div class="py-1.5 text-slate-600">四</div>
+                    <div class="py-1.5 text-slate-600">五</div>
+                    <div class="py-1.5 text-amber-700">六</div>
+                `;
+
+                const miniGrid = document.createElement("div");
+                miniGrid.className = "grid grid-cols-7 flex-1 divide-x divide-y divide-slate-100";
+
+                const firstDayOfWeek = new Date(year, m, 1).getDay();
+                const daysInMonth = new Date(year, m + 1, 0).getDate();
+                const totalCells = Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
+
+                for (let i = 0; i < totalCells; i++) {
+                    const dayNum = i - firstDayOfWeek + 1;
+                    const cell = document.createElement("div");
+
+                    if (dayNum < 1 || dayNum > daysInMonth) {
+                        cell.className = "bg-slate-50/50 min-h-[54px] sm:min-h-[60px]";
+                        miniGrid.appendChild(cell);
+                        continue;
+                    }
+
+                    const dateKey = formatDateKey(year, m, dayNum);
+                    const dayOfWeek = i % 7;
+                    const isSunday = dayOfWeek === 0;
+                    const isSaturday = dayOfWeek === 6;
+                    const holidayName = HK_PUBLIC_HOLIDAYS[dateKey] || null;
+                    const isHolidayOrSunday = Boolean(holidayName) || isSunday;
+                    const isToday = dateKey === todayStr;
+                    const isCopiedSource = state.copiedDayData && state.copiedDayData.sourceDateKey === dateKey;
+
+                    let bgClass = "bg-white";
+                    if (holidayName || isSunday) {
+                        bgClass = "bg-rose-50/40";
+                    } else if (isSaturday) {
+                        bgClass = "bg-amber-50/35";
+                    }
+
+                    cell.className = `year-cell relative min-h-[54px] sm:min-h-[62px] p-1 flex flex-col justify-between cursor-pointer select-none ${bgClass} ${isCopiedSource ? "copied-source-cell" : ""}`;
+                    cell.dataset.date = dateKey;
+
+                    cell.addEventListener("click", () => handleYearCellClick(dateKey));
+                    cell.addEventListener("dblclick", (e) => {
+                        e.stopPropagation();
+                        openDayDetailModal(dateKey);
+                    });
+
+                    cell.addEventListener("mouseenter", (e) => {
+                        state.hoveredDateKey = dateKey;
+                        showTooltip(e, dateKey);
+                    });
+                    cell.addEventListener("mousemove", (e) => moveTooltip(e));
+                    cell.addEventListener("mouseleave", () => {
+                        if (state.hoveredDateKey === dateKey) state.hoveredDateKey = null;
+                        hideTooltip();
+                    });
+
+                    const dateColorClass = isHolidayOrSunday
+                        ? "text-rose-600 font-bold"
+                        : isSaturday
+                            ? "text-amber-700 font-semibold"
+                            : "text-slate-700 font-semibold";
+
+                    const todayClass = isToday
+                        ? "bg-blue-600 text-white !font-bold w-4.5 h-4.5 rounded-full inline-flex items-center justify-center"
+                        : "";
+
+                    const topLine = document.createElement("div");
+                    topLine.className = "flex items-center justify-between gap-0.5 leading-none";
+                    topLine.innerHTML = `
+                        <span class="text-[11px] sm:text-xs ${dateColorClass} ${todayClass}">${dayNum}</span>
+                        ${holidayName ? `<span class="text-[9px] font-bold text-rose-600 bg-rose-100/90 px-1 py-0.2 rounded truncate max-w-[44px]" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>` : ""}
+                    `;
+
+                    const entriesWrap = document.createElement("div");
+                    entriesWrap.className = "mt-1 flex flex-col gap-0.5 overflow-hidden";
+
+                    const dayEntries = state.schedule[dateKey] || [];
+                    const visibleEntries = dayEntries.slice(0, 3);
+                    visibleEntries.forEach(entry => {
+                        const site = state.sites.find(s => s.id === entry.siteId);
+                        if (!site) return;
+
+                        const pill = document.createElement("div");
+                        pill.className = "text-[9px] sm:text-[10px] font-semibold leading-tight px-1 py-0.2 rounded truncate text-white shadow-2xs";
+                        pill.style.backgroundColor = site.color;
+                        const shortName = site.name.split("-")[0].trim();
+                        pill.textContent = entry.note ? `${shortName}·${entry.note}` : shortName;
+                        entriesWrap.appendChild(pill);
+                    });
+
+                    if (dayEntries.length > 3) {
+                        const moreTag = document.createElement("div");
+                        moreTag.className = "text-[9px] font-bold text-slate-500 text-right leading-none";
+                        moreTag.textContent = `+${dayEntries.length - 3} 項`;
+                        entriesWrap.appendChild(moreTag);
+                    }
+
+                    cell.appendChild(topLine);
+                    cell.appendChild(entriesWrap);
+                    miniGrid.appendChild(cell);
+                }
+
+                monthCard.appendChild(cardHeader);
+                monthCard.appendChild(weekHeader);
+                monthCard.appendChild(miniGrid);
+                grid.appendChild(monthCard);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8B. 單月檢視渲染 (Month View)
+         * ============================================================================
+         */
+        function renderMonthView() {
+            const grid = document.getElementById("calendar-grid");
+            grid.innerHTML = "";
+
+            const year = state.currentYear;
+            const month = state.currentMonth;
+            const firstDayOfWeek = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const totalCells = Math.ceil((firstDayOfWeek + daysInMonth) / 7) * 7;
+
+            const today = new Date();
+            const todayStr = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+
+            for (let i = 0; i < totalCells; i++) {
+                const dayNumber = i - firstDayOfWeek + 1;
+                const cell = document.createElement("div");
+
+                if (dayNumber < 1 || dayNumber > daysInMonth) {
+                    cell.className = "bg-slate-50/70 min-h-[105px] sm:min-h-[120px] p-2";
+                    grid.appendChild(cell);
+                    continue;
+                }
+
+                const dateKey = formatDateKey(year, month, dayNumber);
+                const dayOfWeek = i % 7;
+                const isSunday = dayOfWeek === 0;
+                const isSaturday = dayOfWeek === 6;
+                const holidayName = HK_PUBLIC_HOLIDAYS[dateKey] || null;
+                const isHolidayOrSunday = Boolean(holidayName) || isSunday;
+                const isToday = dateKey === todayStr;
+                const isCopiedSource = state.copiedDayData && state.copiedDayData.sourceDateKey === dateKey;
+
+                let cellBgClass = "bg-white";
+                if (holidayName || isSunday) {
+                    cellBgClass = "bg-rose-50/35";
+                } else if (isSaturday) {
+                    cellBgClass = "bg-amber-50/35";
+                }
+
+                cell.className = `calendar-cell relative min-h-[105px] sm:min-h-[125px] p-1.5 sm:p-2 flex flex-col justify-between cursor-pointer select-none ${cellBgClass} ${isCopiedSource ? "copied-source-cell" : ""}`;
+                cell.dataset.date = dateKey;
+
+                cell.addEventListener("click", (e) => {
+                    if (e.target.closest(".roster-badge")) return;
+                    handleMonthCellClick(dateKey);
+                });
+
+                cell.addEventListener("dblclick", (e) => {
+                    e.stopPropagation();
+                    openDayDetailModal(dateKey);
+                });
+
+                cell.addEventListener("mouseenter", (e) => {
+                    state.hoveredDateKey = dateKey;
+                    showTooltip(e, dateKey);
+                });
+                cell.addEventListener("mousemove", (e) => moveTooltip(e));
+                cell.addEventListener("mouseleave", () => {
+                    if (state.hoveredDateKey === dateKey) state.hoveredDateKey = null;
+                    hideTooltip();
+                });
+
+                const topRow = document.createElement("div");
+                topRow.className = "flex items-start justify-between gap-1 mb-1.5";
+
+                const dateNumClass = isHolidayOrSunday
+                    ? "text-rose-600 font-bold"
+                    : isSaturday
+                        ? "text-amber-700 font-semibold"
+                        : "text-slate-700 font-semibold";
+
+                const todayRingClass = isToday
+                    ? "bg-blue-600 text-white !font-bold w-6 h-6 rounded-full inline-flex items-center justify-center shadow-2xs"
+                    : "text-sm sm:text-base leading-none px-0.5";
+
+                topRow.innerHTML = `
+                    <span class="${dateNumClass} ${todayRingClass}">${dayNumber}</span>
+                    ${holidayName
+                        ? `<span class="text-[10px] sm:text-[11px] font-bold text-rose-600 bg-rose-100/90 border border-rose-200/80 px-1.5 py-0.5 rounded-md leading-tight text-right line-clamp-2" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>`
+                        : ""
+                    }
+                `;
+
+                const entriesContainer = document.createElement("div");
+                entriesContainer.className = "flex-1 flex flex-col gap-1 overflow-y-auto max-h-[95px]";
+
+                const dayEntries = state.schedule[dateKey] || [];
+                dayEntries.forEach((entry, entryIdx) => {
+                    const site = state.sites.find(s => s.id === entry.siteId);
+                    if (!site) return;
+
+                    const badge = document.createElement("div");
+                    badge.className = "roster-badge group/badge flex items-center justify-between gap-1 px-2 py-1 rounded-md text-xs font-medium shadow-2xs border transition hover:brightness-95";
+                    badge.style.backgroundColor = hexToRgba(site.color, 0.14);
+                    badge.style.borderColor = hexToRgba(site.color, 0.4);
+                    badge.style.color = "#0f172a";
+
+                    badge.innerHTML = `
+                        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${site.color}"></span>
+                            <span class="truncate font-semibold text-[11px] sm:text-xs" style="color: ${site.color}">${escapeHtml(site.name)}</span>
+                            ${entry.note ? `<span class="truncate text-[10px] text-slate-600 bg-white/80 px-1 rounded border border-slate-200/60">${escapeHtml(entry.note)}</span>` : ""}
+                        </div>
+                        <button type="button" class="site-badge-delete shrink-0 w-4 h-4 rounded-full hover:bg-black/10 text-slate-500 hover:text-rose-600 flex items-center justify-center opacity-70 sm:opacity-0 group-hover/badge:opacity-100 transition cursor-pointer" title="移除此項">
+                            ×
+                        </button>
+                    `;
+
+                    badge.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        if (e.target.closest(".site-badge-delete")) {
+                            removeScheduleEntry(dateKey, entryIdx);
+                            return;
+                        }
+                        openDayDetailModal(dateKey);
+                    });
+
+                    entriesContainer.appendChild(badge);
+                });
+
+                cell.appendChild(topRow);
+                cell.appendChild(entriesContainer);
+                grid.appendChild(cell);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8C. 統計摘要列渲染
+         * ============================================================================
+         */
+        function renderStats() {
+            const statsList = document.getElementById("stats-list");
+            const titleLabel = document.getElementById("summary-title-label");
+
+            let prefix = "";
+            if (state.viewMode === "year") {
+                prefix = `${state.currentYear}-`;
+                titleLabel.textContent = state.currentYear === 2026
+                    ? "2026年12月 各 Site 排更日數統計："
+                    : `${state.currentYear}全年 各 Site 排更日數統計：`;
+            } else {
+                prefix = `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, "0")}-`;
+                titleLabel.textContent = `${state.currentYear}年${state.currentMonth + 1}月 各 Site 排更日數統計：`;
+            }
+
+            const counts = {};
+            state.sites.forEach(s => { counts[s.id] = 0; });
+
+            Object.keys(state.schedule).forEach(dateKey => {
+                if (dateKey.startsWith(prefix)) {
+                    const entries = state.schedule[dateKey] || [];
+                    entries.forEach(entry => {
+                        if (counts[entry.siteId] !== undefined) {
+                            counts[entry.siteId]++;
+                        }
+                    });
+                }
+            });
+
+            if (state.sites.length === 0) {
+                statsList.innerHTML = `<span class="text-slate-400">尚無 Site 資料</span>`;
+                return;
+            }
+
+            statsList.innerHTML = state.sites.map(site => {
+                const count = counts[site.id] || 0;
+                return `
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium"
+                         style="background-color: ${hexToRgba(site.color, 0.08)}; border-color: ${hexToRgba(site.color, 0.3)};">
+                        <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${site.color}"></span>
+                        <span class="text-slate-700">${escapeHtml(site.name)}：</span>
+                        <span class="font-bold" style="color: ${site.color}">${count} 更</span>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        /**
+         * ============================================================================
+         * 9. 互動邏輯：點擊填更、Ctrl+C 複製 / Ctrl+V 貼上、Site 增刪
+         * ============================================================================
+         */
+        function handleYearCellClick(dateKey) {
+            if (state.activeTool.type === "inspect") {
+                openDayDetailModal(dateKey);
+                return;
+            }
+
+            if (state.activeTool.type === "eraser") {
+                if (state.schedule[dateKey] && state.schedule[dateKey].length > 0) {
+                    pushHistorySnapshot();
+                    delete state.schedule[dateKey];
+                    saveToStorage();
+                    renderYearView();
+                    renderStats();
+                    showToast(`已清除 ${dateKey} 的排更記錄`, "info");
+                }
+                return;
+            }
+
+            if (state.activeTool.type === "site" && state.activeTool.siteId) {
+                const siteId = state.activeTool.siteId;
+                const site = state.sites.find(s => s.id === siteId);
+                if (!site) return;
+
+                pushHistorySnapshot();
+                if (!state.schedule[dateKey]) {
+                    state.schedule[dateKey] = [];
+                }
+
+                const existingIdx = state.schedule[dateKey].findIndex(item => item.siteId === siteId);
+                if (existingIdx !== -1) {
+                    state.schedule[dateKey].splice(existingIdx, 1);
+                    if (state.schedule[dateKey].length === 0) {
+                        delete state.schedule[dateKey];
+                    }
+                } else {
+                    state.schedule[dateKey].push({ siteId: siteId, note: "" });
+                }
+
+                saveToStorage();
+                renderYearView();
+                renderStats();
+            } else {
+                showToast("請先在右側新增或點選一個 Site", "error");
+            }
+        }
+
+        function handleMonthCellClick(dateKey) {
+            if (state.activeTool.type === "inspect") {
+                openDayDetailModal(dateKey);
+                return;
+            }
+
+            if (state.activeTool.type === "eraser") {
+                if (state.schedule[dateKey] && state.schedule[dateKey].length > 0) {
+                    pushHistorySnapshot();
+                    delete state.schedule[dateKey];
+                    saveToStorage();
+                    renderMonthView();
+                    renderStats();
+                    showToast(`已清除 ${dateKey} 的排更記錄`, "info");
+                }
+                return;
+            }
+
+            if (state.activeTool.type === "site" && state.activeTool.siteId) {
+                const siteId = state.activeTool.siteId;
+                const site = state.sites.find(s => s.id === siteId);
+                if (!site) return;
+
+                pushHistorySnapshot();
+                if (!state.schedule[dateKey]) {
+                    state.schedule[dateKey] = [];
+                }
+
+                const existingIdx = state.schedule[dateKey].findIndex(item => item.siteId === siteId);
+                if (existingIdx !== -1) {
+                    state.schedule[dateKey].splice(existingIdx, 1);
+                    if (state.schedule[dateKey].length === 0) {
+                        delete state.schedule[dateKey];
+                    }
+                } else {
+                    state.schedule[dateKey].push({ siteId: siteId, note: "" });
+                }
+
+                saveToStorage();
+                renderMonthView();
+                renderStats();
+            } else {
+                showToast("請先在右側新增或點選一個 Site", "error");
+            }
+        }
+
+        function removeScheduleEntry(dateKey, index) {
+            if (!state.schedule[dateKey]) return;
+            pushHistorySnapshot();
+            state.schedule[dateKey].splice(index, 1);
+            if (state.schedule[dateKey].length === 0) {
+                delete state.schedule[dateKey];
+            }
+            saveToStorage();
+            if (state.viewMode === "year") renderYearView();
+            else renderMonthView();
+            renderStats();
+        }
+
+        async function handleCopyShortcut(e) {
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+            const selectionText = window.getSelection()?.toString();
+            if (selectionText && selectionText.length > 0) return;
+
+            if (state.hoveredDateKey) {
+                e.preventDefault();
+                const dateKey = state.hoveredDateKey;
+                const entries = deepClone(state.schedule[dateKey] || []);
+                state.copiedDayData = {
+                    sourceDateKey: dateKey,
+                    entries: entries
+                };
+
+                const textSummary = entries.length > 0
+                    ? `${dateKey}: ` + entries.map(item => {
+                        const s = state.sites.find(site => site.id === item.siteId);
+                        const name = s ? s.name : "";
+                        return item.note ? `${name}(${item.note})` : name;
+                    }).join(", ")
+                    : `${dateKey}: (無排更)`;
+
+                if (navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(textSummary).catch(() => {});
+                }
+
+                updateClipboardStatusUI();
+                if (state.viewMode === "year") renderYearView();
+                else renderMonthView();
+                showToast(`已複製 ${dateKey} 的排更（移至目標日期按 Ctrl+V 貼上）`, "success");
+            } else {
+                const prefix = state.viewMode === "year"
+                    ? `${state.currentYear}-`
+                    : `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, "0")}-`;
+                const lines = [];
+                Object.keys(state.schedule).sort().forEach(dk => {
+                    if (dk.startsWith(prefix) && state.schedule[dk]?.length > 0) {
+                        const items = state.schedule[dk].map(item => {
+                            const s = state.sites.find(site => site.id === item.siteId);
+                            const name = s ? s.name : "";
+                            return item.note ? `${name}(${item.note})` : name;
+                        }).join(", ");
+                        lines.push(`${dk}: ${items}`);
+                    }
+                });
+                if (lines.length > 0 && navigator.clipboard?.writeText) {
+                    e.preventDefault();
+                    navigator.clipboard.writeText(lines.join("\n")).then(() => {
+                        showToast(`已複製本視圖共 ${lines.length} 天的排更文字至剪貼簿`, "success");
+                    }).catch(() => {});
+                }
+            }
+        }
+
+        function handlePasteShortcut(e) {
+            const activeTag = document.activeElement?.tagName;
+            if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+
+            if (!state.copiedDayData) return;
+            if (!state.hoveredDateKey) {
+                showToast("請先將滑鼠游標移至要貼上的日期格子上，再按 Ctrl+V", "info");
+                return;
+            }
+
+            e.preventDefault();
+            const targetKey = state.hoveredDateKey;
+            pushHistorySnapshot();
+
+            const validSiteIds = new Set(state.sites.map(s => s.id));
+            const clonedEntries = deepClone(state.copiedDayData.entries).filter(item => validSiteIds.has(item.siteId));
+
+            if (clonedEntries.length === 0) {
+                delete state.schedule[targetKey];
+            } else {
+                state.schedule[targetKey] = clonedEntries;
+            }
+
+            saveToStorage();
+            if (state.viewMode === "year") renderYearView();
+            else renderMonthView();
+            renderStats();
+            showToast(`已將 ${state.copiedDayData.sourceDateKey} 的排更貼上至 ${targetKey}`, "success");
+        }
+
+        function showTooltip(event, dateKey) {
+            const holidayName = HK_PUBLIC_HOLIDAYS[dateKey];
+            const entries = state.schedule[dateKey] || [];
+            if (!holidayName && entries.length === 0) {
+                hideTooltip();
+                return;
+            }
+
+            const tooltip = document.getElementById("hover-tooltip");
+            const dateHeader = document.getElementById("tooltip-date-header");
+            const holidayRow = document.getElementById("tooltip-holiday-row");
+            const listEl = document.getElementById("tooltip-entries-list");
+
+            const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
+            const dObj = new Date(dateKey + "T00:00:00");
+            dateHeader.innerHTML = `<span>${dateKey} (星期${weekDays[dObj.getDay()]})</span><span class="text-[10px] font-normal text-slate-400">Ctrl+C 複製 / 雙擊編輯</span>`;
+
+            if (holidayName) {
+                holidayRow.classList.remove("hidden");
+                holidayRow.innerHTML = `<span>香港公眾假期：${escapeHtml(holidayName)}</span>`;
+            } else {
+                holidayRow.classList.add("hidden");
+            }
+
+            if (entries.length > 0) {
+                listEl.innerHTML = entries.map(entry => {
+                    const site = state.sites.find(s => s.id === entry.siteId);
+                    if (!site) return "";
+                    return `
+                        <div class="flex items-center justify-between gap-2 bg-slate-800/90 px-2 py-1 rounded-md">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${site.color}"></span>
+                                <span class="font-semibold truncate">${escapeHtml(site.name)}</span>
+                            </div>
+                            ${entry.note ? `<span class="text-amber-300 text-[11px] shrink-0">${escapeHtml(entry.note)}</span>` : ""}
+                        </div>
+                    `;
+                }).join("");
+            } else {
+                listEl.innerHTML = `<div class="text-slate-400 text-[11px]">尚未分配 Site</div>`;
+            }
+
+            tooltip.classList.remove("hidden");
+            moveTooltip(event);
+        }
+
+        function moveTooltip(event) {
+            const tooltip = document.getElementById("hover-tooltip");
+            if (tooltip.classList.contains("hidden")) return;
+            const offset = 14;
+            let left = event.clientX + offset;
+            let top = event.clientY + offset;
+
+            const rect = tooltip.getBoundingClientRect();
+            if (left + rect.width > window.innerWidth - 12) {
+                left = event.clientX - rect.width - offset;
+            }
+            if (top + rect.height > window.innerHeight - 12) {
+                top = event.clientY - rect.height - offset;
+            }
+
+            tooltip.style.left = `${Math.max(8, left)}px`;
+            tooltip.style.top = `${Math.max(8, top)}px`;
+        }
+
+        function hideTooltip() {
+            document.getElementById("hover-tooltip").classList.add("hidden");
+        }
+
+        function addSite(name) {
+            const trimmed = name.trim();
+            if (!trimmed) return;
+
+            pushHistorySnapshot();
+            const assignedColor = getNextAutoColor();
+            const newSite = {
+                id: "site_" + Date.now() + "_" + Math.random().toString(36).substring(2, 6),
+                name: trimmed,
+                color: assignedColor
+            };
+
+            state.sites.push(newSite);
+            state.activeTool = { type: "site", siteId: newSite.id };
+
+            saveToStorage();
+            renderAll();
+            showToast(`已新增「${trimmed}」`, "success");
+        }
+
+        function deleteSite(siteId) {
+            pushHistorySnapshot();
+            state.sites = state.sites.filter(s => s.id !== siteId);
+
+            Object.keys(state.schedule).forEach(dateKey => {
+                state.schedule[dateKey] = state.schedule[dateKey].filter(entry => entry.siteId !== siteId);
+                if (state.schedule[dateKey].length === 0) {
+                    delete state.schedule[dateKey];
+                }
+            });
+
+            if (state.activeTool.type === "site" && state.activeTool.siteId === siteId) {
+                if (state.sites.length > 0) {
+                    state.activeTool = { type: "site", siteId: state.sites[0].id };
+                } else {
+                    state.activeTool = { type: "inspect", siteId: null };
+                }
+            }
+
+            saveToStorage();
+            renderAll();
+            showToast("已刪除該 Site 及相關排更記錄", "info");
+        }
+
+        function copyPreviousMonthSchedule() {
+            if (state.viewMode === "year") {
+                showToast("請切換至「單月檢視」並選擇目標月份後使用套用上月功能", "info");
+                return;
+            }
+
+            if (state.currentYear === MIN_YEAR && state.currentMonth === MIN_MONTH) {
+                showToast("2026年12月為起始月份，沒有上個月可套用", "error");
+                return;
+            }
+
+            let prevYear = state.currentYear;
+            let prevMonth = state.currentMonth - 1;
+            if (prevMonth < 0) {
+                prevMonth = 11;
+                prevYear--;
+            }
+
+            const daysInCurr = new Date(state.currentYear, state.currentMonth + 1, 0).getDate();
+            let hasAnyPrev = false;
+            for (let d = 1; d <= daysInCurr; d++) {
+                const prevKey = formatDateKey(prevYear, prevMonth, d);
+                if (state.schedule[prevKey] && state.schedule[prevKey].length > 0) {
+                    hasAnyPrev = true;
+                    break;
+                }
+            }
+
+            if (!hasAnyPrev) {
+                showToast(`${prevYear}年${prevMonth + 1}月沒有任何排更記錄可複製`, "info");
+                return;
+            }
+
+            pushHistorySnapshot();
+            let copiedDays = 0;
+            for (let d = 1; d <= daysInCurr; d++) {
+                const prevKey = formatDateKey(prevYear, prevMonth, d);
+                const currKey = formatDateKey(state.currentYear, state.currentMonth, d);
+
+                if (state.schedule[prevKey] && state.schedule[prevKey].length > 0) {
+                    state.schedule[currKey] = state.schedule[prevKey].map(item => ({ ...item }));
+                    copiedDays++;
+                }
+            }
+
+            saveToStorage();
+            renderAll();
+            showToast(`已將 ${prevYear}年${prevMonth + 1}月 的 ${copiedDays} 天排更套用至本月！`, "success");
+        }
+
+        function clearCurrentScopeSchedule() {
+            const prefix = state.viewMode === "year"
+                ? `${state.currentYear}-`
+                : `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, "0")}-`;
+
+            pushHistorySnapshot();
+            let removedCount = 0;
+            Object.keys(state.schedule).forEach(dateKey => {
+                if (dateKey.startsWith(prefix)) {
+                    delete state.schedule[dateKey];
+                    removedCount++;
+                }
+            });
+
+            saveToStorage();
+            renderAll();
+            const label = state.viewMode === "year" ? `${state.currentYear}年` : `${state.currentYear}年${state.currentMonth + 1}月`;
+            showToast(`已清空 ${label} 的排更（共清除 ${removedCount} 天）`, "info");
+        }
+
+        /**
+         * ============================================================================
+         * 10. 單日詳情與人名備註編輯視窗
+         * ============================================================================
+         */
+        function openDayDetailModal(dateKey) {
+            hideTooltip();
+            state.modalDateKey = dateKey;
+            const currentEntries = state.schedule[dateKey] || [];
+            state.modalDraftEntries = currentEntries.map(item => ({ ...item }));
+
+            const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
+            const dObj = new Date(dateKey + "T00:00:00");
+            document.getElementById("day-modal-title").textContent = `${dateKey}（星期${weekDays[dObj.getDay()]}）排更詳情`;
+
+            const holidayName = HK_PUBLIC_HOLIDAYS[dateKey];
+            const holidayEl = document.getElementById("day-modal-holiday");
+            if (holidayName) {
+                holidayEl.textContent = `香港公眾假期：${holidayName}`;
+                holidayEl.classList.remove("hidden");
+            } else {
+                holidayEl.classList.add("hidden");
+            }
+
+            renderDayModalContents();
+
+            const modal = document.getElementById("day-detail-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function renderDayModalContents() {
+            const listContainer = document.getElementById("day-modal-entries");
+            const addSelect = document.getElementById("day-modal-add-site-select");
+
+            if (state.modalDraftEntries.length === 0) {
+                listContainer.innerHTML = `<div class="text-center py-4 rounded-xl border border-dashed border-slate-200 text-slate-400 text-xs">此日期尚未指派任何 Site，可由下方加入</div>`;
+            } else {
+                listContainer.innerHTML = "";
+                state.modalDraftEntries.forEach((entry, idx) => {
+                    const site = state.sites.find(s => s.id === entry.siteId);
+                    if (!site) return;
+
+                    const row = document.createElement("div");
+                    row.className = "p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2";
+                    row.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-3 h-3 rounded-full shrink-0" style="background-color:${site.color}"></span>
+                                <span class="font-bold text-sm text-slate-900 truncate">${escapeHtml(site.name)}</span>
+                            </div>
+                            <button type="button" class="remove-draft-btn text-xs font-medium text-rose-600 hover:bg-rose-100 px-2 py-0.5 rounded-md transition cursor-pointer">移除</button>
+                        </div>
+                        <input type="text" value="${escapeHtml(entry.note || "")}" maxlength="30" placeholder="輸入負責同事人名或更期備註 (選填)..."
+                            class="draft-note-input w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    `;
+
+                    row.querySelector(".draft-note-input").addEventListener("input", (e) => {
+                        state.modalDraftEntries[idx].note = e.target.value;
+                    });
+
+                    row.querySelector(".remove-draft-btn").addEventListener("click", () => {
+                        state.modalDraftEntries.splice(idx, 1);
+                        renderDayModalContents();
+                    });
+
+                    listContainer.appendChild(row);
+                });
+            }
+
+            const assignedIds = new Set(state.modalDraftEntries.map(e => e.siteId));
+            const availableSites = state.sites.filter(s => !assignedIds.has(s.id));
+
+            addSelect.innerHTML = "";
+            if (availableSites.length === 0) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = state.sites.length === 0 ? "請先在右側建立 Site" : "所有 Site 均已加入此日期";
+                addSelect.appendChild(opt);
+                addSelect.disabled = true;
+            } else {
+                addSelect.disabled = false;
+                availableSites.forEach(s => {
+                    const opt = document.createElement("option");
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    addSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function closeDayDetailModal() {
+            const modal = document.getElementById("day-detail-modal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            state.modalDateKey = null;
+            state.modalDraftEntries = [];
+        }
+
+        function confirmAction(title, message, onConfirm) {
+            const modal = document.getElementById("confirm-modal");
+            document.getElementById("confirm-modal-title").textContent = title;
+            document.getElementById("confirm-modal-message").textContent = message;
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            const okBtn = document.getElementById("confirm-ok-btn");
+            const cancelBtn = document.getElementById("confirm-cancel-btn");
+
+            const cleanup = () => {
+                modal.classList.add("hidden");
+                modal.classList.remove("flex");
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+        }
+
+        /**
+         * ============================================================================
+         * 11. 匯出 JSON 備份（支援 3 種 Save 位置選項）/ 匯入還原 / 列印
+         * ============================================================================
+         */
+        function formatBackupTimestamp(date = new Date()) {
+            const pad = (n) => String(n).padStart(2, "0");
+            const yyyy = date.getFullYear();
+            const mm = pad(date.getMonth() + 1);
+            const dd = pad(date.getDate());
+            const hh = pad(date.getHours());
+            const min = pad(date.getMinutes());
+            const ss = pad(date.getSeconds());
+            return `${yyyy}-${mm}-${dd}_${hh}${min}${ss}`;
+        }
+
+        function assignPaletteColorsToSites(sites) {
+            return (sites || []).map((site, index) => {
+                const paletteItem = SITE_COLOR_PALETTE[index % SITE_COLOR_PALETTE.length];
+                return {
+                    ...site,
+                    color: paletteItem.hex,
+                    colorName: paletteItem.name
+                };
+            });
+        }
+
+        function fallbackDownloadBlob(jsonString, fileName, customToastMsg) {
+            const blob = new Blob([jsonString], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(customToastMsg || `已下載 ${fileName}`, "success");
+        }
+
+        async function exportJsonBackup() {
+            const cleanSites = (state.sites || []).map(({ id, name }) => ({
+                id,
+                name
+            }));
+
+            const payload = {
+                app: "HK-Team-Site-Roster",
+                version: "2.5",
+                exportedAt: new Date().toISOString(),
+                sites: cleanSites,
+                schedule: state.schedule || {}
+            };
+
+            const timestamp = formatBackupTimestamp(new Date());
+            const fileName = `SITE-SCHEDULE_${timestamp}.json`;
+            const jsonString = JSON.stringify(payload, null, 2);
+
+            if (state.saveLocationMode === "downloads") {
+                fallbackDownloadBlob(jsonString, fileName, `已儲存至下載資料夾：${fileName}`);
+                return;
+            }
+
+            if (state.saveLocationMode === "picker") {
+                if ("showSaveFilePicker" in window) {
+                    try {
+                        const handle = await window.showSaveFilePicker({
+                            suggestedName: fileName,
+                            types: [{
+                                description: "JSON Backup File",
+                                accept: { "application/json": [".json"] }
+                            }]
+                        });
+                        const writable = await handle.createWritable();
+                        await writable.write(jsonString);
+                        await writable.close();
+                        showToast(`已儲存至自選位置：${handle.name}`, "success");
+                        return;
+                    } catch (err) {
+                        if (err.name === "AbortError") return;
+                    }
+                }
+                fallbackDownloadBlob(jsonString, fileName, `瀏覽器不支援路徑對話框，已下載：${fileName}`);
+                return;
+            }
+
+            if (state.saveLocationMode === "html_dir") {
+                if ("showDirectoryPicker" in window) {
+                    try {
+                        let dirHandle = state.htmlDirHandle;
+                        if (dirHandle) {
+                            let perm = await dirHandle.queryPermission({ mode: "readwrite" });
+                            if (perm !== "granted") {
+                                perm = await dirHandle.requestPermission({ mode: "readwrite" });
+                            }
+                            if (perm !== "granted") {
+                                dirHandle = null;
+                            }
+                        }
+
+                        if (!dirHandle) {
+                            showToast(`請在視窗中選取資料夾（如：${DEFAULT_TARGET_PATH}）`, "info");
+                            dirHandle = await window.showDirectoryPicker({
+                                id: "offline_html_folder",
+                                mode: "readwrite"
+                            });
+                            state.htmlDirHandle = dirHandle;
+                            await saveDirHandleToDB(dirHandle);
+                            updateHtmlDirStatusUI();
+                        }
+
+                        const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(jsonString);
+                        await writable.close();
+                        showToast(`已儲存至「${dirHandle.name}」：${fileName}`, "success");
+                        return;
+                    } catch (err) {
+                        if (err.name === "AbortError") return;
+                        if (err.name === "SecurityError") {
+                            showToast("無法鎖定系統根目錄（如文件/桌面），改用單檔另存視窗...", "info");
+                        }
+                    }
+                }
+
+                if ("showSaveFilePicker" in window) {
+                    try {
+                        const handle = await window.showSaveFilePicker({
+                            suggestedName: fileName,
+                            types: [{
+                                description: "JSON Backup File",
+                                accept: { "application/json": [".json"] }
+                            }]
+                        });
+                        const writable = await handle.createWritable();
+                        await writable.write(jsonString);
+                        await writable.close();
+                        showToast(`已儲存：${handle.name}`, "success");
+                        return;
+                    } catch (err) {
+                        if (err.name === "AbortError") return;
+                    }
+                }
+
+                fallbackDownloadBlob(jsonString, fileName, `已下載：${fileName}`);
+            }
+        }
+
+        function importJsonBackup(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (
+                        !Array.isArray(parsed.sites) ||
+                        !parsed.schedule ||
+                        typeof parsed.schedule !== "object" ||
+                        Array.isArray(parsed.schedule)
+                    ) {
+                        throw new Error("檔案格式不符合排更表備份結構");
+                    }
+
+                    pushHistorySnapshot();
+                    state.sites = assignPaletteColorsToSites(parsed.sites);
+                    state.schedule = parsed.schedule;
+                    state.colorCursor = state.sites.length % SITE_COLOR_PALETTE.length;
+                    state.activeTool = state.sites.length > 0
+                        ? { type: "site", siteId: state.sites[0].id }
+                        : { type: "inspect", siteId: null };
+
+                    saveToStorage();
+                    renderAll();
+                    showToast("已成功還原排更表並套用最新色盤！", "success");
+                } catch (err) {
+                    showToast("匯入失敗：請確認選擇正確的 JSON 備份檔", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * ============================================================================
+         * 12. 事件綁定與鍵盤快捷鍵
+         * ============================================================================
+         */
+        function bindEvents() {
+            // 手動修改 SAVE PATH 文字框時自動記憶
+            document.getElementById("save-path-display")?.addEventListener("input", (e) => {
+                const val = e.target.value.trim();
+                localStorage.setItem(STORAGE_KEY_CUSTOM_PATH, val);
+                e.target.title = val;
+            });
+
+            // 1. 更改 PATH 按鈕：重新選擇並鎖定第 3 項的儲存資料夾
+            document.getElementById("change-path-btn")?.addEventListener("click", async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                if ("showDirectoryPicker" in window) {
+                    try {
+                        showToast(`請在視窗中選擇要鎖定的資料夾（預設：${DEFAULT_TARGET_PATH}）`, "info");
+                        const dirHandle = await window.showDirectoryPicker({
+                            id: "offline_html_folder",
+                            mode: "readwrite"
+                        });
+                        state.htmlDirHandle = dirHandle;
+                        await saveDirHandleToDB(dirHandle);
+
+                        const oldPath = localStorage.getItem(STORAGE_KEY_CUSTOM_PATH) || DEFAULT_TARGET_PATH;
+                        if (!oldPath.endsWith(dirHandle.name)) {
+                            localStorage.setItem(STORAGE_KEY_CUSTOM_PATH, `已鎖定資料夾：${dirHandle.name}`);
+                        }
+
+                        state.saveLocationMode = "html_dir";
+                        localStorage.setItem(STORAGE_KEY_SAVE_MODE, "html_dir");
+                        const radio3 = document.querySelector('input[name="save-location-mode"][value="html_dir"]');
+                        if (radio3) radio3.checked = true;
+
+                        updateHtmlDirStatusUI();
+                        showToast(`已更改並鎖定儲存資料夾：${dirHandle.name}`, "success");
+                        return;
+                    } catch (err) {
+                        if (err.name === "AbortError") return;
+                        if (err.name === "SecurityError") {
+                            showToast("瀏覽器禁止直接鎖定「文件/桌面」等系統根目錄，請在裡面建立子資料夾（例如：文件\\Cube更表）後再選取！", "error");
+                            return;
+                        }
+                    }
+                }
+                showToast("目前環境不支援資料夾選擇器，請改用選項 1 或 2", "error");
+            });
+
+            // 2. Copy Path 按鈕：一鍵複製路徑到剪貼簿
+            document.getElementById("copy-path-btn")?.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const currentPath = document.getElementById("save-path-display")?.value || DEFAULT_TARGET_PATH;
+                if (navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(currentPath).then(() => {
+                        showToast(`已複製路徑：${currentPath}`, "success");
+                    }).catch(() => {
+                        showToast("複製失敗，請手動選取路徑複製", "error");
+                    });
+                }
+            });
+
+            // 3. 打開 Path 按鈕：嘗試直接開啟 Windows Explorer / file:/// 目錄並複製路徑
+            document.getElementById("open-explorer-btn")?.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const currentPath = document.getElementById("save-path-display")?.value || DEFAULT_TARGET_PATH;
+
+                if (navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(currentPath).catch(() => {});
+                }
+
+                const cleanDrivePath = currentPath.replace(/^已鎖定資料夾：/, "");
+                const fileUrl = "file:///" + cleanDrivePath.replace(/\\/g, "/");
+                const win = window.open(fileUrl, "_blank");
+
+                if (!win || win.closed || typeof win.closed === "undefined") {
+                    showToast(`瀏覽器已封鎖直接開啟本機視窗；已為您複製路徑（請按 Win+E 貼上網址列開啟）`, "info");
+                } else {
+                    showToast(`已嘗試開啟目錄並複製路徑：${cleanDrivePath}`, "success");
+                }
+            });
+
+            // Undo / Redo 按鈕與剪貼簿清除
+            document.getElementById("undo-btn").addEventListener("click", undoAction);
+            document.getElementById("redo-btn").addEventListener("click", redoAction);
+            document.getElementById("clear-clipboard-btn").addEventListener("click", () => {
+                state.copiedDayData = null;
+                updateClipboardStatusUI();
+                if (state.viewMode === "year") renderYearView();
+                else renderMonthView();
+                showToast("已清除複製的日期排更", "info");
+            });
+
+            // 全域鍵盤快捷鍵監聽
+            document.addEventListener("keydown", (e) => {
+                const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+                if (!isCtrlOrCmd) return;
+
+                const activeTag = document.activeElement?.tagName;
+                const isTypingInInput = (activeTag === "INPUT" || activeTag === "TEXTAREA");
+                const key = e.key.toLowerCase();
+
+                if (key === "z" && !isTypingInInput) {
+                    e.preventDefault();
+                    if (e.shiftKey) redoAction();
+                    else undoAction();
+                    return;
+                }
+
+                if (key === "y" && !isTypingInInput) {
+                    e.preventDefault();
+                    redoAction();
+                    return;
+                }
+
+                if (key === "c") {
+                    handleCopyShortcut(e);
+                    return;
+                }
+
+                if (key === "v") {
+                    handlePasteShortcut(e);
+                    return;
+                }
+            });
+
+            // Save 位置選項切換
+            document.querySelectorAll('input[name="save-location-mode"]').forEach(radio => {
+                radio.addEventListener("change", (e) => {
+                    if (e.target.checked) {
+                        state.saveLocationMode = e.target.value;
+                        localStorage.setItem(STORAGE_KEY_SAVE_MODE, state.saveLocationMode);
+                        updateHtmlDirStatusUI();
+                    }
+                });
+            });
+
+            document.getElementById("view-year-btn").addEventListener("click", () => setViewMode("year"));
+            document.getElementById("view-month-btn").addEventListener("click", () => setViewMode("month"));
+
+            document.querySelectorAll(".year-pill-btn").forEach(btn => {
+                btn.addEventListener("click", () => setYear(Number(btn.dataset.year)));
+            });
+
+            document.getElementById("prev-month-btn").addEventListener("click", () => changeMonth(-1));
+            document.getElementById("next-month-btn").addEventListener("click", () => changeMonth(1));
+            document.getElementById("month-selector").addEventListener("change", (e) => {
+                const [y, m] = e.target.value.split("-").map(Number);
+                state.currentYear = y;
+                state.currentMonth = m;
+                renderAll();
+            });
+
+            document.getElementById("add-site-form").addEventListener("submit", (e) => {
+                e.preventDefault();
+                const input = document.getElementById("new-site-name");
+                addSite(input.value);
+                input.value = "";
+            });
+
+            document.getElementById("eraser-tool-btn").addEventListener("click", () => {
+                state.activeTool = { type: "eraser", siteId: null };
+                renderAll();
+            });
+            document.getElementById("inspect-tool-btn").addEventListener("click", () => {
+                state.activeTool = { type: "inspect", siteId: null };
+                renderAll();
+            });
+
+            document.getElementById("copy-prev-month-btn").addEventListener("click", () => {
+                if (state.viewMode === "year") {
+                    showToast("請先切換至「單月檢視」再套用上月同期排更", "info");
+                    return;
+                }
+                confirmAction(
+                    "套用上月同期排更",
+                    "確定要將上個月同一日期的 Site 分配複製到本月嗎？（本月相同日期的舊資料將會被覆蓋）",
+                    copyPreviousMonthSchedule
+                );
+            });
+
+            document.getElementById("clear-scope-btn").addEventListener("click", () => {
+                const scopeName = state.viewMode === "year"
+                    ? (state.currentYear === 2026 ? "2026年12月" : `${state.currentYear}全年`)
+                    : `${state.currentYear}年${state.currentMonth + 1}月`;
+                confirmAction(
+                    "清空排更確認",
+                    `確定要清除「${scopeName}」的所有排更分配嗎？`,
+                    clearCurrentScopeSchedule
+                );
+            });
+
+            document.getElementById("reset-defaults-btn").addEventListener("click", () => {
+                confirmAction(
+                    "重設預設地點確認",
+                    "確定要將右側地點重設為預設的 13 個地點，並清空所有排更記錄嗎？",
+                    resetToDefaults
+                );
+            });
+
+            document.getElementById("print-btn").addEventListener("click", () => window.print());
+            document.getElementById("export-json-btn").addEventListener("click", exportJsonBackup);
+            document.getElementById("import-json-input").addEventListener("change", (e) => {
+                importJsonBackup(e.target.files[0]);
+                e.target.value = "";
+            });
+
+            document.getElementById("close-day-modal-btn").addEventListener("click", closeDayDetailModal);
+            document.getElementById("cancel-day-modal-btn").addEventListener("click", closeDayDetailModal);
+            document.getElementById("day-detail-modal").addEventListener("click", (e) => {
+                if (e.target.id === "day-detail-modal") closeDayDetailModal();
+            });
+
+            document.getElementById("day-modal-add-site-btn").addEventListener("click", () => {
+                const select = document.getElementById("day-modal-add-site-select");
+                const siteId = select.value;
+                if (!siteId) return;
+                state.modalDraftEntries.push({ siteId, note: "" });
+                renderDayModalContents();
+            });
+
+            document.getElementById("save-day-modal-btn").addEventListener("click", () => {
+                if (!state.modalDateKey) return;
+                pushHistorySnapshot();
+
+                const cleaned = state.modalDraftEntries.map(item => ({
+                    siteId: item.siteId,
+                    note: (item.note || "").trim()
+                }));
+
+                if (cleaned.length === 0) {
+                    delete state.schedule[state.modalDateKey];
+                } else {
+                    state.schedule[state.modalDateKey] = cleaned;
+                }
+
+                saveToStorage();
+                closeDayDetailModal();
+                renderAll();
+                showToast("已更新當日排更與備註", "success");
+            });
+        }
+
+        function formatDateKey(year, monthZeroIndexed, day) {
+            const m = String(monthZeroIndexed + 1).padStart(2, "0");
+            const d = String(day).padStart(2, "0");
+            return `${year}-${m}-${d}`;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement("div");
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+
+            const bgClass = type === "success"
+                ? "bg-emerald-900 text-white border-emerald-700"
+                : type === "error"
+                    ? "bg-rose-900 text-white border-rose-700"
+                    : "bg-slate-900 text-white border-slate-700";
+
+            toast.className = `px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${bgClass}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove("translate-y-2", "opacity-0");
+            });
+
+            setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        document.addEventListener("DOMContentLoaded", initApp);
+    </script>
+</body>
+</html>
